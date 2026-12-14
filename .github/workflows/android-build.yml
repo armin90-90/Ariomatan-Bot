@@ -19,7 +19,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="AriomatanBot-Mobile-Phase01-v2.zip"
+          ZIP="AriomatanBot-Phase01-v3.zip"
           test -f "$ZIP" || { echo "Missing updated project archive: $ZIP"; exit 1; }
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
@@ -60,6 +60,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AriomatanBot-v2-debug-apk
+          name: AriomatanBot-v3-debug-apk
           path: ${{ steps.project.outputs.dir }}/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
