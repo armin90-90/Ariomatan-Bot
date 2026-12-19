@@ -93,7 +93,7 @@ jobs:
             --ks-pass "pass:$KEYSTORE_PASSWORD" \
             --key-pass "pass:$KEYSTORE_PASSWORD" \
             --out release-output/AriomatanBot-v7-release.apk \
-            release-output/AriomatanBot-v7-release.apk
+            "$RUNNER_TEMP/ariomatan-unsigned.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose \
             release-output/AriomatanBot-v7-release.apk
         env:
