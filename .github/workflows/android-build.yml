@@ -47,6 +47,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        shell: bash
+        run: sdkmanager "build-tools;35.0.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -56,20 +63,43 @@ jobs:
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle assembleRelease --stacktrace
 
-      - name: Verify release APK
+      - name: Sign release APK
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
-          find . -path '*/build/outputs/apk/release/*.apk' -type f -print
-          test -n "$(find . -path '*/build/outputs/apk/release/*.apk' -type f -print -quit)" || {
-            echo "Release APK was not generated."
-            exit 1
-          }
+          UNSIGNED="$(find . -path '*/build/outputs/apk/release/*.apk' -type f -name '*unsigned*.apk' -print -quit)"
+          if [ -z "$UNSIGNED" ]; then
+            UNSIGNED="$(find . -path '*/build/outputs/apk/release/*.apk' -type f -print -quit)"
+          fi
+          test -n "$UNSIGNED" || { echo "No release APK found to sign."; exit 1; }
 
-      - name: Upload release APK
+          KEYSTORE="$RUNNER_TEMP/ariomatan-release.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEYSTORE_PASSWORD" \
+            -alias ariomatan-release \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=AriomatanBot Release, OU=Android, O=AriomatanBot, C=DE"
+
+          mkdir -p release-output
+          cp "$UNSIGNED" release-output/AriomatanBot-v7-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias ariomatan-release \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --key-pass "pass:$KEYSTORE_PASSWORD" \
+            --out release-output/AriomatanBot-v7-release.apk \
+            release-output/AriomatanBot-v7-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose \
+            release-output/AriomatanBot-v7-release.apk
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD || 'AriomatanBot-Temporary-Release-Key-2026' }}
+
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: AriomatanBot-v7-release-apk
-          path: ${{ steps.project.outputs.dir }}/**/build/outputs/apk/release/*.apk
+          name: AriomatanBot-v7-release-signed-apk
+          path: ${{ steps.project.outputs.dir }}/release-output/AriomatanBot-v7-release.apk
           if-no-files-found: error
