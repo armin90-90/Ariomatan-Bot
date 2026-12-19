@@ -84,7 +84,7 @@ jobs:
             -dname "CN=AriomatanBot Release, OU=Android, O=AriomatanBot, C=DE"
 
           mkdir -p release-output
-          cp "$UNSIGNED" release-output/AriomatanBot-v7-release.apk
+          cp "$UNSIGNED" "$RUNNER_TEMP/ariomatan-unsigned.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
             --ks "$KEYSTORE" \
             --ks-key-alias ariomatan-release \
