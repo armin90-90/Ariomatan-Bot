@@ -1,4 +1,4 @@
-name: Build AriomatanBot Android APK
+name: Build AriomatanBot Android Release APK
 
 on:
   push:
@@ -15,16 +15,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract updated Claude project
+      - name: Extract v7 project
         shell: bash
         run: |
           set -euo pipefail
           ZIP="AriomatanBot-Mobile-v7.zip"
-          test -f "$ZIP" || { echo "Missing updated project archive: $ZIP"; exit 1; }
+          test -f "$ZIP" || { echo "Missing project archive: $ZIP"; exit 1; }
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
-          echo "Building from: $ZIP"
-          find extracted -maxdepth 5 -type f | head -250
+          echo "Building release from: $ZIP"
 
       - name: Locate Android project
         id: project
@@ -35,7 +34,7 @@ jobs:
             ROOT="$(find extracted -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)"
           fi
           if [ -z "$ROOT" ]; then
-            echo "No Gradle Android project was found in the updated ZIP."
+            echo "No Gradle Android project was found in the ZIP."
             exit 1
           fi
           DIR="$(dirname "$ROOT")"
@@ -53,13 +52,24 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleRelease --stacktrace
 
-      - name: Upload APK
+      - name: Verify release APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          find . -path '*/build/outputs/apk/release/*.apk' -type f -print
+          test -n "$(find . -path '*/build/outputs/apk/release/*.apk' -type f -print -quit)" || {
+            echo "Release APK was not generated."
+            exit 1
+          }
+
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: AriomatanBot-v7-debug-apk
-          path: ${{ steps.project.outputs.dir }}/**/build/outputs/apk/debug/*.apk
+          name: AriomatanBot-v7-release-apk
+          path: ${{ steps.project.outputs.dir }}/**/build/outputs/apk/release/*.apk
           if-no-files-found: error
