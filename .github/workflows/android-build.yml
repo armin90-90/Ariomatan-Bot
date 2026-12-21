@@ -15,11 +15,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract v7 project
+      - name: Extract v8 project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="AriomatanBot-Mobile-v7.zip"
+          ZIP="AriomatanBot-Mobile-v8.zip"
           test -f "$ZIP" || { echo "Missing project archive: $ZIP"; exit 1; }
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
@@ -92,16 +92,16 @@ jobs:
             --ks-key-alias ariomatan-release \
             --ks-pass "pass:$KEYSTORE_PASSWORD" \
             --key-pass "pass:$KEYSTORE_PASSWORD" \
-            --out release-output/AriomatanBot-v7-release.apk \
+            --out release-output/AriomatanBot-v8-release.apk \
             "$RUNNER_TEMP/ariomatan-unsigned.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose \
-            release-output/AriomatanBot-v7-release.apk
+            release-output/AriomatanBot-v8-release.apk
         env:
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD || 'AriomatanBot-Temporary-Release-Key-2026' }}
 
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: AriomatanBot-v7-release-signed-apk
-          path: ${{ steps.project.outputs.dir }}/release-output/AriomatanBot-v7-release.apk
+          name: AriomatanBot-v8-release-signed-apk
+          path: ${{ steps.project.outputs.dir }}/release-output/AriomatanBot-v8-release.apk
           if-no-files-found: error
