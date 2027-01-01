@@ -61,6 +61,17 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Inspect agent avatar model
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: |
+          echo "=== Agent model declarations ==="
+          grep -R -n -E "data class Agent|class Agent|avatarEmoji|avatar[A-Z]?[a-zA-Z]*:" app/src/main/java || true
+          echo "=== AgentCard references ==="
+          sed -n '1,100p' app/src/main/java/com/ariomatanbot/app/feature/agents/AgentCard.kt
+          echo "=== HomeScreen references ==="
+          sed -n '360,405p' app/src/main/java/com/ariomatanbot/app/feature/home/HomeScreen.kt
+
       - name: Build release APK
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle assembleRelease --stacktrace
