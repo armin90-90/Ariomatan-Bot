@@ -1,0 +1,87 @@
+name: AriomatanBot Android v2.6.1 Release FIX2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'AriomatanBot-Mobile-v2_6_1.zip'
+      - '.github/workflows/android-release-v2_6_1-fix2.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        name: Checkout
+
+      - name: Extract v2.6.1 source
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE='AriomatanBot-Mobile-v2_6_1.zip'
+          test -s "$ZIP_FILE"
+          mkdir -p "$RUNNER_TEMP/ariomatan-v261"
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/ariomatan-v261"
+          SETTINGS="$(find "$RUNNER_TEMP/ariomatan-v261" -type f -name settings.gradle -print -quit)"
+          if [ -z "$SETTINGS" ]; then
+            SETTINGS="$(find "$RUNNER_TEMP/ariomatan-v261" -type f -name settings.gradle.kts -print -quit)"
+          fi
+          test -n "$SETTINGS" || { echo 'Gradle settings file not found'; exit 1; }
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Project directory: $PROJECT_DIR"
+
+      - uses: actions/setup-java@v4
+        name: Set up Java 17
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        name: Set up Android SDK
+        with:
+          packages: platform-tools
+
+      - name: Install Android build tools
+        run: sdkmanager 'build-tools;35.0.0'
+
+      - uses: gradle/actions/setup-gradle@v4
+        name: Set up Gradle
+        with:
+          gradle-version: '8.9'
+
+      - name: Assemble release
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Locate, sign and verify APK
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD || 'AriomatanBot-Temporary-Release-Key-2026' }}
+        run: |
+          set -euo pipefail
+          echo 'APK files produced by Gradle:'
+          find . -type f -name '*.apk' -print
+          APK="$(find . -type f -name '*.apk' -print -quit)"
+          test -n "$APK" || { echo 'No APK was produced'; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/ariomatan-release.jks"
+          keytool -genkeypair -noprompt -keystore "$KEYSTORE" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -alias ariomatan-release -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=AriomatanBot Release, OU=Android, O=AriomatanBot, C=GB'
+          mkdir -p release-output
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$KEYSTORE" --ks-key-alias ariomatan-release --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEYSTORE_PASSWORD" --out release-output/AriomatanBot-v2_6_1-release.apk "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose release-output/AriomatanBot-v2_6_1-release.apk
+          sha256sum release-output/AriomatanBot-v2_6_1-release.apk
+
+      - uses: actions/upload-artifact@v4
+        name: Publish v2.6.1 APK
+        with:
+          name: AriomatanBot-v2_6_1-release-signed-apk
+          path: ${{ steps.source.outputs.project_dir }}/release-output/AriomatanBot-v2_6_1-release.apk
+          if-no-files-found: error
+          retention-days: 30
